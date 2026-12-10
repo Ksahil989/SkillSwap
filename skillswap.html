@@ -1,0 +1,2202 @@
+<!DOCTYPE html>
+<!--
+    SkillSwap web application
+    -------------------------
+    This single HTML file builds a peer-to-peer skill exchange website.
+    Users can list skills they can teach and want to learn, search for peers,
+    view match scores, post requests, propose exchanges, accept/reject proposals,
+    and chat with accepted connections.
+    Connected to the Node.js/Express + PostgreSQL REST API.
+-->
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101923">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <title>SkillSwap - Learn & Teach Together</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Configure extra Tailwind colors and the Inter font used by the interface. -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkbg: '#0b0f19',
+                        cardbg: 'rgba(17, 24, 39, 0.75)',
+                        cardborder: 'rgba(255, 255, 255, 0.1)',
+                        accentpurple: '#8b5cf6',
+                        accentcyan: '#06b6d4',
+                        accentemerald: '#10b981',
+                        accentpink: '#ec4899'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Custom CSS: dark background, glass-like panels, glow effects, scrollbars, and subtle animation. -->
+    <!-- Theme system: five selectable palettes. -->
+    <style>
+        :root {
+            --page: #101923; --panel: rgba(29, 45, 55, .82); --nav: rgba(10, 20, 28, .88);
+            --accent: #5ee0c0; --accent2: #76a9fa; --accent-soft: rgba(94,224,192,.18);
+            --text: #edf5f2; --muted: #a8bbb7; --line: rgba(220,245,238,.14);
+            --glow: rgba(94,224,192,.28);
+        }
+        body { background-color: var(--page) !important; color: var(--text); font-family: 'Inter',sans-serif;
+            background-image: radial-gradient(circle at 12% 12%, var(--accent-soft), transparent 38%),
+                              radial-gradient(circle at 88% 82%, color-mix(in srgb, var(--accent2) 17%, transparent), transparent 42%);
+            background-attachment: fixed; transition: background-color .25s ease, color .25s ease; }
+        body[data-theme="ocean"] { --page:#0b1724; --panel:rgba(20,48,67,.88); --nav:rgba(5,18,31,.92); --accent:#38c8d9; --accent2:#648cff; --accent-soft:rgba(56,200,217,.18); --text:#eaf7ff; --muted:#a6c2d4; --line:rgba(140,210,240,.18); --glow:rgba(56,200,217,.3); }
+        body[data-theme="forest"] { --page:#111b17; --panel:rgba(35,57,46,.88); --nav:rgba(12,25,19,.94); --accent:#91c99a; --accent2:#d4b879; --accent-soft:rgba(145,201,154,.17); --text:#edf5ed; --muted:#b5c7b8; --line:rgba(200,230,204,.16); --glow:rgba(145,201,154,.28); }
+        body[data-theme="sunset"] { --page:#21151c; --panel:rgba(67,39,48,.88); --nav:rgba(29,15,24,.94); --accent:#ff9b78; --accent2:#d78bc9; --accent-soft:rgba(255,155,120,.18); --text:#fff1ed; --muted:#d7b9b4; --line:rgba(255,210,200,.17); --glow:rgba(255,155,120,.28); }
+        body[data-theme="lavender"] { --page:#191629; --panel:rgba(54,45,78,.88); --nav:rgba(22,18,39,.94); --accent:#c2a5ff; --accent2:#83c8e8; --accent-soft:rgba(194,165,255,.18); --text:#f4f0ff; --muted:#c3badb; --line:rgba(220,205,255,.17); --glow:rgba(194,165,255,.3); }
+        body[data-theme="slate"] { --page:#171b22; --panel:rgba(47,56,68,.9); --nav:rgba(20,25,33,.95); --accent:#b6c4d5; --accent2:#7dd3c7; --accent-soft:rgba(182,196,213,.16); --text:#f1f4f8; --muted:#b7c0cb; --line:rgba(220,230,240,.16); --glow:rgba(125,211,199,.25); }
+        .glass-card { background:var(--panel) !important; backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border-color:var(--line) !important; box-shadow:0 8px 32px rgba(0,0,0,.24); }
+        .glass-nav { background:var(--nav) !important; backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); border-color:var(--line) !important; }
+        .gradient-text { background:linear-gradient(135deg,var(--accent),var(--accent2)) !important; background-clip:text !important; -webkit-background-clip:text !important; -webkit-text-fill-color:transparent !important; }
+        .glow-purple { box-shadow:0 0 24px -5px var(--glow) !important; }
+        .custom-scrollbar::-webkit-scrollbar { width:6px; height:6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background:rgba(255,255,255,.07); border-radius:8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background:var(--accent); border-radius:8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background:var(--accent2); }
+        /* Re-map the recurring accent utilities so all views follow the selected palette. */
+        .text-accentcyan,.text-cyan-300,.text-cyan-400 { color:var(--accent) !important; }
+        .text-accentpurple,.text-purple-300,.text-purple-400 { color:var(--accent2) !important; }
+        .bg-accentpurple,.bg-accentcyan { background-color:var(--accent) !important; }
+        .border-accentpurple,.border-accentcyan { border-color:var(--accent) !important; }
+        .from-accentpurple { --tw-gradient-from:var(--accent) var(--tw-gradient-from-position) !important; --tw-gradient-to:rgb(255 255 255 / 0%) var(--tw-gradient-to-position) !important; }
+        .to-accentcyan { --tw-gradient-to:var(--accent2) var(--tw-gradient-to-position) !important; }
+        .bg-purple-950\/60 { background-color:color-mix(in srgb,var(--accent2) 17%,transparent) !important; }
+        .bg-cyan-950\/60 { background-color:color-mix(in srgb,var(--accent) 15%,transparent) !important; }
+        .border-purple-500\/30,.border-cyan-500\/30 { border-color:var(--line) !important; }
+        .text-purple-200 { color:var(--text) !important; }
+        .text-cyan-200 { color:var(--text) !important; }
+        .theme-picker { background:rgba(15,23,42,.8); color:#f8fafc; border:1px solid var(--line); }
+        .theme-picker:focus { outline:2px solid var(--accent); outline-offset:2px; }
+        .pulse-subtle {
+            animation: pulseSubtle 3s infinite ease-in-out;
+        }
+
+        @keyframes pulseSubtle {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.92; transform: scale(1.01); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col custom-scrollbar overflow-x-hidden">
+
+    <!-- Authentication gate: the app is usable only after the server confirms a session. -->
+    <section id="auth-gate" class="fixed inset-0 z-[100] flex items-center justify-center p-4"
+             style="background:rgba(5,10,18,.96); backdrop-filter:blur(18px);">
+        <div class="w-full max-w-md rounded-3xl border border-white/10 bg-slate-950/95 p-7 shadow-2xl">
+            <div class="mb-6 text-center">
+                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-purple-500 to-cyan-400 text-2xl text-white">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                </div>
+                <h1 class="text-3xl font-extrabold gradient-text">SkillSwap</h1>
+                <p class="mt-2 text-sm text-slate-300">Sign in to exchange skills with your community.</p>
+            </div>
+            <div class="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-900 p-1">
+                <button id="auth-login-tab" type="button" onclick="setAuthMode('login')" class="rounded-lg bg-cyan-500/20 px-3 py-2 text-sm font-semibold text-cyan-200">Login</button>
+                <button id="auth-register-tab" type="button" onclick="setAuthMode('register')" class="rounded-lg px-3 py-2 text-sm font-semibold text-slate-400">Create account</button>
+            </div>
+            <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                <div id="auth-name-wrap" class="hidden">
+                    <label for="auth-name" class="mb-1 block text-xs font-semibold text-slate-300">Your name</label>
+                    <input id="auth-name" type="text" maxlength="80" autocomplete="name"
+                           class="w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none focus:border-cyan-400"
+                           placeholder="Enter your name">
+                </div>
+                <div id="auth-id-wrap">
+                    <label for="auth-login-id" class="mb-1 block text-xs font-semibold text-slate-300">7-digit SkillSwap ID</label>
+                    <input id="auth-login-id" type="text" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" autocomplete="username"
+                           class="w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none focus:border-cyan-400"
+                           placeholder="e.g. 1000000">
+                </div>
+                <div>
+                    <label for="auth-password" class="mb-1 block text-xs font-semibold text-slate-300">Password</label>
+                    <input id="auth-password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required
+                           class="w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none focus:border-cyan-400"
+                           placeholder="At least 8 characters">
+                </div>
+                <p id="auth-feedback" role="status" class="hidden rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-sm text-slate-200"></p>
+                <button id="auth-submit" type="submit" class="w-full rounded-xl bg-gradient-to-r from-purple-500 to-cyan-500 px-4 py-3 font-bold text-white transition hover:brightness-110">
+                    Login
+                </button>
+            </form>
+            <p class="mt-5 text-center text-[11px] leading-relaxed text-slate-500">
+                Your password is stored as a secure hash. Never share it with anyone.
+            </p>
+        </div>
+    </section>
+
+
+    <!-- Header: brand, desktop/mobile navigation, and the current user's profile button. -->
+    <header class="sticky top-0 z-40 glass-nav px-4 lg:px-8 py-3 transition-all duration-300">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('explore')">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-accentpurple to-accentcyan flex items-center justify-center text-white font-black text-xl shadow-lg glow-purple">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                </div>
+                <div>
+                    <span class="text-2xl font-extrabold tracking-tight gradient-text">Skillswap</span>
+                    <span class="hidden sm:inline-block text-xs text-cyan-400 font-semibold px-2 py-0.5 rounded-full bg-cyan-950/80 border border-cyan-500/30 ml-2">Peer-to-Peer</span>
+                </div>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="hidden md:flex items-center gap-1 bg-gray-900/80 p-1.5 rounded-xl border border-gray-800">
+                <button onclick="switchTab('explore')" id="nav-explore" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition-all text-white bg-accentpurple/30 border border-accentpurple/40">
+                    <i class="fa-solid fa-compass mr-2"></i>Find Peers
+                </button>
+                <button onclick="switchTab('board')" id="nav-board" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800/60 transition-all">
+                    <i class="fa-solid fa-bullhorn mr-2"></i>Request Board
+                </button>
+                <button onclick="switchTab('chats')" id="nav-chats" class="nav-btn relative px-4 py-2 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800/60 transition-all">
+                    <i class="fa-solid fa-comments mr-2"></i>Connections & Chats
+                    <span id="nav-pending-badge" class="hidden ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">0</span>
+                </button>
+            </nav>
+
+            <!-- Theme selector: switch between five coordinated colour palettes. -->
+            <div class="hidden sm:flex items-center gap-2">
+                <label for="theme-select" class="text-xs font-semibold text-gray-400">Theme</label>
+                <select id="theme-select" class="theme-picker rounded-xl px-2.5 py-2 text-xs" onchange="setTheme(this.value)" aria-label="Choose colour theme">
+                    <option value="ocean">Ocean Blue</option>
+                    <option value="forest">Forest Green</option>
+                    <option value="sunset">Warm Sunset</option>
+                    <option value="lavender">Soft Lavender</option>
+                    <option value="slate">Modern Slate</option>
+                </select>
+            </div>
+
+            <!-- User Profile Button -->
+            <div class="flex items-center gap-3">
+                <button
+                    onclick="openProfileModal()"
+                    class="profile-orbit-btn group relative flex items-center gap-3
+                           rounded-2xl border border-purple-400/30
+                           bg-gradient-to-br from-gray-900 via-slate-900 to-purple-950
+                           px-3 py-2 transition-all duration-300
+                           hover:-translate-y-1 hover:border-cyan-300/70
+                           hover:shadow-[0_0_22px_rgba(34,211,238,0.22)]
+                           active:translate-y-0 active:scale-95"
+                >
+                    <!-- Avatar with glow ring -->
+                    <div class="relative shrink-0">
+                        <div class="absolute -inset-1 rounded-xl bg-gradient-to-br
+                                    from-purple-500 to-cyan-400 opacity-50
+                                    blur-sm transition-opacity duration-300
+                                    group-hover:opacity-100"></div>
+
+                        <img
+                            id="header-avatar"
+                            src="https://api.dicebear.com/7.x/bottts/svg?seed=SkillSwap"
+                            alt="Avatar"
+                            class="relative h-10 w-10 rounded-xl border
+                                   border-white/20 bg-gray-950 object-cover"
+                        />
+
+                        <!-- Online indicator -->
+                        <span class="absolute -bottom-1 -right-1 h-3 w-3
+                                     rounded-full border-2 border-gray-900
+                                     bg-emerald-400"></span>
+                    </div>
+
+                    <!-- Profile information -->
+                    <div class="min-w-0 text-left">
+                        <div class="flex items-center gap-1.5">
+                            <span
+                                id="header-name"
+                                class="max-w-28 truncate text-sm font-bold
+                                       tracking-wide text-white"
+                            >Create Profile</span>
+
+                            <i class="fa-solid fa-sparkles text-[10px]
+                                      text-cyan-300 transition-transform duration-300
+                                      group-hover:rotate-12 group-hover:scale-125"></i>
+                        </div>
+
+                        <div
+                            id="header-skills-count"
+                            class="mt-0.5 text-[10px] font-medium
+                                   tracking-wide text-cyan-300/80"
+                        >Click to set up profile</div>
+                    </div>
+
+                    <!-- Edit icon -->
+                    <div class="ml-1 flex h-7 w-7 shrink-0 items-center justify-center
+                                rounded-lg border border-white/10 bg-white/5
+                                text-gray-400 transition-all duration-300
+                                group-hover:border-lime-300/30
+                                group-hover:bg-lime-300/10
+                                group-hover:text-lime-200">
+                        <i class="fa-solid fa-pen-to-square text-xs"></i>
+                    </div>
+                </button>
+
+                <button id="logout-button" onclick="logoutSkillSwap()" class="rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-red-400/50 hover:text-red-300" title="Log out">
+                    <i class="fa-solid fa-right-from-bracket mr-1"></i><span class="hidden sm:inline">Logout</span>
+                </button>
+
+                <!-- Mobile Menu Button -->
+                <button onclick="toggleMobileNav()" class="md:hidden p-2 text-gray-400 hover:text-white focus:outline-none">
+                    <i class="fa-solid fa-bars text-xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile Nav Menu -->
+        <div id="mobile-menu" class="hidden md:hidden pt-3 pb-2 border-t border-gray-800 mt-3 space-y-2">
+            <button onclick="switchTab('explore'); toggleMobileNav()" class="w-full text-left px-4 py-2 rounded-lg text-sm font-medium text-white bg-gray-800/60">
+                <i class="fa-solid fa-compass mr-2 text-accentpurple"></i>Find Peers
+            </button>
+            <button onclick="switchTab('board'); toggleMobileNav()" class="w-full text-left px-4 py-2 rounded-lg text-sm font-medium text-gray-300 hover:bg-gray-800/40">
+                <i class="fa-solid fa-bullhorn mr-2 text-accentcyan"></i>Request Board
+            </button>
+            <button onclick="switchTab('chats'); toggleMobileNav()" class="w-full text-left px-4 py-2 rounded-lg text-sm font-medium text-gray-300 hover:bg-gray-800/40">
+                <i class="fa-solid fa-comments mr-2 text-accentemerald"></i>Connections & Chats
+            </button>
+        </div>
+    </header>
+
+    <!-- Main content area contains the intro banner and the three app views. -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+        <!-- Status Banner for API Feedback -->
+        <div id="status-banner" class="hidden mb-4 px-4 py-3 rounded-2xl border text-xs font-semibold flex items-center justify-between">
+            <span id="status-banner-text"></span>
+            <button onclick="hideStatusBanner()" class="ml-4 opacity-75 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <!-- HERO BANNER SECTION -->
+        <section class="glass-card rounded-3xl p-6 sm:p-8 mb-8 relative overflow-hidden border border-white/10">
+            <div class="absolute -right-12 -bottom-12 w-64 h-64 bg-accentpurple/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -left-12 -top-12 w-64 h-64 bg-accentcyan/10 rounded-full blur-3xl pointer-events-none"></div>
+            
+            <div class="relative z-10 max-w-3xl">
+                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-purple-500/20 to-cyan-500/20 text-cyan-300 border border-cyan-500/30 mb-4">
+                    <i class="fa-solid fa-bolt text-yellow-400"></i> Zero Money • Pure Knowledge Barter
+                </span>
+                <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white mb-4 leading-tight">
+                    Teach what you know, <br><span class="gradient-text">Learn what you don't.</span>
+                </h1>
+                <p class="text-gray-300 text-sm sm:text-base mb-6 leading-relaxed">
+                    Connect with students and creators to trade skills 1-on-1. Our smart matching engine pairs you with peers based on mutual skills and fields of interest.
+                </p>
+                
+                <div class="flex flex-wrap items-center gap-3">
+                    <button onclick="openProfileModal()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-accentpurple to-accentcyan hover:opacity-90 text-white font-bold text-sm transition-all shadow-lg glow-purple flex items-center gap-2">
+                        <i class="fa-solid fa-sliders"></i> Edit My Skills & Interests
+                    </button>
+                    <button onclick="openNewPostModal()" class="px-5 py-2.5 rounded-xl bg-gray-800/90 hover:bg-gray-700 text-gray-200 hover:text-white font-semibold text-sm border border-gray-700 transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-plus text-accentcyan"></i> Post Skill Request
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Explore view: search peers and filter by skill category or match score. -->
+        <!-- VIEW 1: EXPLORE & PEER MATCHING HUB -->
+        <section id="view-explore" class="space-y-6">
+            <!-- Filter Bar -->
+            <div class="glass-card p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4 border border-white/5">
+                <!-- Search Box -->
+                <div class="relative w-full md:w-80">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                    <input type="text" id="search-input" oninput="renderPeers()" placeholder="Search skills, names, topics..." class="w-full bg-gray-950/70 text-white placeholder-gray-500 text-sm rounded-xl pl-10 pr-4 py-2.5 border border-gray-800 focus:outline-none focus:border-accentpurple transition-all">
+                </div>
+
+                <!-- Filters Group -->
+                <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                    <!-- Category Dropdown -->
+                    <select id="category-filter" onchange="renderPeers()" class="bg-gray-950/70 text-gray-300 text-sm rounded-xl px-3 py-2.5 border border-gray-800 focus:outline-none focus:border-accentpurple">
+                        <option value="ALL">All Categories</option>
+                        <option value="Tech">Tech & Coding</option>
+                        <option value="Coding">Coding</option>
+                        <option value="Design">Design & Creative</option>
+                        <option value="Languages">Languages</option>
+                        <option value="Music">Music & Audio</option>
+                        <option value="Business">Business & Marketing</option>
+                        <option value="Academics">Academics & Science</option>
+                    </select>
+
+                    <!-- Match Score Filter -->
+                    <select id="match-filter" onchange="renderPeers()" class="bg-gray-950/70 text-gray-300 text-sm rounded-xl px-3 py-2.5 border border-gray-800 focus:outline-none focus:border-accentpurple">
+                        <option value="0">All Match %</option>
+                        <option value="80">80%+ High Match</option>
+                        <option value="50">50%+ Medium Match</option>
+                    </select>
+
+                    <div class="text-xs text-gray-400 font-medium ml-auto md:ml-2">
+                        Found: <span id="peer-count" class="text-accentcyan font-bold">0</span> peers
+                    </div>
+                </div>
+            </div>
+
+            <!-- Peer Cards Grid -->
+            <div id="peers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Dynamically populated from GET /api/peers -->
+            </div>
+        </section>
+
+        <!-- Request board: displays posts where users ask for a skill and offer one in return. -->
+        <!-- VIEW 2: COMMUNITY REQUEST BOARD -->
+        <section id="view-board" class="hidden space-y-6">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-bullhorn text-accentcyan"></i> Live Skill Swap Requests
+                    </h2>
+                    <p class="text-xs text-gray-400 mt-1">Broadcast what you need or respond directly to open requests from peers.</p>
+                </div>
+                <button onclick="openNewPostModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-accentpurple to-accentcyan text-white text-sm font-bold hover:opacity-90 transition-all flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Post New Request
+                </button>
+            </div>
+
+            <!-- Request Posts Grid -->
+            <div id="requests-container" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Dynamically populated from GET /api/requests -->
+            </div>
+        </section>
+
+        <!-- Chats & Proposals view: manage incoming/outgoing proposals and chat with accepted connections. -->
+        <!-- VIEW 3: CONNECTIONS, PROPOSALS & CHATS -->
+        <section id="view-chats" class="hidden space-y-6">
+
+            <!-- Swap Proposals Panel (Incoming & Outgoing) -->
+            <div class="glass-card rounded-2xl p-5 border border-white/10 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-800/80 pb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-envelope-open-text text-accentcyan"></i> Swap Proposals
+                        </h3>
+                        <p class="text-xs text-gray-400">Accept incoming proposals to establish an active connection, or track proposals you sent.</p>
+                    </div>
+                    <button onclick="refreshProposalsAndConnections()" class="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-semibold border border-gray-700 transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-rotate"></i> Refresh
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <!-- Incoming Proposals (Received by Current User) -->
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-inbox"></i> Incoming Proposals (Received)
+                            </h4>
+                            <span id="incoming-proposals-count" class="bg-gray-800 text-amber-300 px-2 py-0.5 rounded-full text-xs font-bold">0</span>
+                        </div>
+                        <div id="incoming-proposals-list" class="space-y-3 max-h-[300px] overflow-y-auto custom-scrollbar pr-1">
+                            <!-- Dynamically populated from GET /api/proposals/:userId -->
+                        </div>
+                    </div>
+
+                    <!-- Outgoing Proposals (Sent by Current User) -->
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-paper-plane"></i> Outgoing Proposals (Sent)
+                            </h4>
+                            <span id="outgoing-proposals-count" class="bg-gray-800 text-purple-300 px-2 py-0.5 rounded-full text-xs font-bold">0</span>
+                        </div>
+                        <div id="outgoing-proposals-list" class="space-y-3 max-h-[300px] overflow-y-auto custom-scrollbar pr-1">
+                            <!-- Dynamically populated from GET /api/proposals/:userId -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Connections & Direct Chat Window -->
+            <div class="glass-card rounded-2xl overflow-hidden border border-white/10 grid grid-cols-1 md:grid-cols-12 min-h-[550px]">
+                
+                <!-- Chat Sidebar / Active Connections List -->
+                <div class="md:col-span-4 border-b md:border-b-0 md:border-r border-gray-800/80 p-4 space-y-3 flex flex-col bg-gray-950/40">
+                    <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider flex items-center justify-between">
+                        <span>Active Connections</span>
+                        <span id="active-chats-count" class="bg-gray-800 text-cyan-400 px-2 py-0.5 rounded-full text-xs">0</span>
+                    </h3>
+                    
+                    <div id="chats-list" class="space-y-2 overflow-y-auto max-h-[480px] custom-scrollbar flex-1 pr-1">
+                        <!-- Dynamically populated from GET /api/connections/:userId -->
+                    </div>
+                </div>
+
+                <!-- Chat Main Window -->
+                <div class="md:col-span-8 flex flex-col h-full bg-gray-900/30">
+                    <!-- Chat Header -->
+                    <div id="chat-header" class="p-4 border-b border-gray-800/80 flex items-center justify-between bg-gray-950/60">
+                        <div class="flex items-center gap-3">
+                            <div class="relative">
+                                <img id="chat-active-avatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=Select" class="w-10 h-10 rounded-full bg-gray-800">
+                                <span class="w-3 h-3 bg-emerald-500 rounded-full absolute bottom-0 right-0 border-2 border-gray-900"></span>
+                            </div>
+                            <div>
+                                <h4 id="chat-active-name" class="font-bold text-white text-sm">Select a Peer</h4>
+                                <div id="chat-active-skills" class="text-xs text-gray-400">Choose an accepted connection from the left panel to start chatting</div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons in Chat -->
+                        <div id="chat-actions" class="hidden flex items-center gap-2">
+                            <button onclick="triggerScheduleSession()" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold hover:bg-emerald-500/30 transition-all flex items-center gap-1.5">
+                                <i class="fa-solid fa-calendar-plus"></i> Schedule Session
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Chat Messages Body -->
+                    <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-4 max-h-[380px] min-h-[320px] custom-scrollbar">
+                        <div class="h-full flex flex-col items-center justify-center text-center text-gray-500 p-8 space-y-3">
+                            <div class="w-16 h-16 rounded-2xl bg-gray-800/50 flex items-center justify-center text-2xl text-gray-600">
+                                <i class="fa-solid fa-comments"></i>
+                            </div>
+                            <p class="text-sm">Click on an accepted connection to open the exchange channel.</p>
+                        </div>
+                    </div>
+
+                    <!-- Chat Input Footer -->
+                    <div id="chat-input-area" class="p-4 border-t border-gray-800/80 bg-gray-950/60 hidden">
+                        <form id="chat-message-form" onsubmit="handleSendMessage(event)" class="flex gap-2">
+                            <input type="text" id="chat-message-input" placeholder="Write a message or suggest a time for video swap..." class="flex-1 bg-gray-900 text-white placeholder-gray-500 text-sm rounded-xl px-4 py-2.5 border border-gray-800 focus:outline-none focus:border-accentpurple">
+                            <button type="submit" id="chat-send-btn" class="px-5 py-2.5 bg-gradient-to-r from-accentpurple to-accentcyan hover:opacity-90 text-white font-bold text-sm rounded-xl transition-all flex items-center gap-2">
+                                <span>Send</span>
+                                <i class="fa-solid fa-paper-plane text-xs"></i>
+                            </button>
+                        </form>
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Profile modal: edit name, bio, experience, teaching skills, and learning interests. -->
+    <!-- MODAL 1: USER PROFILE EDIT -->
+    <div id="modal-profile" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="glass-card max-w-xl w-full rounded-3xl p-6 border border-white/10 max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <div class="flex justify-between items-center mb-5 pb-3 border-b border-gray-800">
+                <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-user-gear text-accentpurple"></i> Setup Your Skill Profile
+                </h3>
+                <button onclick="closeProfileModal()" class="text-gray-400 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleSaveProfile(event)" class="space-y-5">
+                <!-- Name & Bio -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-300 mb-1">Your Full Name</label>
+                        <input type="text" id="input-profile-name" required class="w-full bg-gray-900 text-white text-sm rounded-xl px-3.5 py-2 border border-gray-800 focus:border-accentpurple outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-300 mb-1">Experience Level</label>
+                        <select id="input-profile-level" class="w-full bg-gray-900 text-white text-sm rounded-xl px-3.5 py-2 border border-gray-800 focus:border-accentpurple outline-none">
+                            <option value="Beginner">Beginner</option>
+                            <option value="Intermediate" selected>Intermediate</option>
+                            <option value="Expert">Expert / Pro</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Short Bio</label>
+                    <textarea id="input-profile-bio" rows="2" placeholder="Briefly describe your background or goals..." class="w-full bg-gray-900 text-white text-sm rounded-xl p-3 border border-gray-800 focus:border-accentpurple outline-none resize-none"></textarea>
+                </div>
+
+                <!-- Skills I Can Teach (Specialty) -->
+                <div class="p-4 rounded-2xl bg-purple-950/20 border border-purple-500/20 space-y-3">
+                    <label class="block text-xs font-bold text-purple-300 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-chalkboard-user"></i> Specialties: Skills I Can Teach
+                    </label>
+                    
+                    <div id="teach-skills-tags" class="flex flex-wrap gap-2 mb-2">
+                        <!-- Rendered Tags -->
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input type="text" id="input-add-teach" placeholder="e.g., Python, UI Design, Guitar..." class="flex-1 bg-gray-900 text-white text-xs rounded-xl px-3 py-2 border border-gray-800 outline-none">
+                        <select id="input-add-teach-cat" class="bg-gray-900 text-gray-300 text-xs rounded-xl px-2 border border-gray-800">
+                            <option value="Tech">Tech</option>
+                            <option value="Coding">Coding</option>
+                            <option value="Design">Design</option>
+                            <option value="Languages">Languages</option>
+                            <option value="Music">Music</option>
+                            <option value="Business">Business</option>
+                            <option value="Academics">Academics</option>
+                        </select>
+                        <button type="button" onclick="addTeachSkill()" class="px-3 py-1.5 bg-accentpurple text-white text-xs font-bold rounded-xl hover:opacity-90">Add</button>
+                    </div>
+                </div>
+
+                <!-- Skills I Want to Learn (Field of Interest) -->
+                <div class="p-4 rounded-2xl bg-cyan-950/20 border border-cyan-500/20 space-y-3">
+                    <label class="block text-xs font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-graduation-cap"></i> Fields of Interest: Skills I Want to Learn
+                    </label>
+                    
+                    <div id="learn-skills-tags" class="flex flex-wrap gap-2 mb-2">
+                        <!-- Rendered Tags -->
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input type="text" id="input-add-learn" placeholder="e.g., Spanish, Data Science, Piano..." class="flex-1 bg-gray-900 text-white text-xs rounded-xl px-3 py-2 border border-gray-800 outline-none">
+                        <button type="button" onclick="addLearnSkill()" class="px-3 py-1.5 bg-accentcyan text-white text-xs font-bold rounded-xl hover:opacity-90">Add</button>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2 border-t border-gray-800">
+                    <button type="button" onclick="closeProfileModal()" class="px-4 py-2 rounded-xl text-gray-400 hover:text-white text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-accentpurple to-accentcyan text-white font-bold text-xs shadow-lg">Save Profile Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Swap modal: choose a skill to offer a peer and write a proposal message. -->
+    <!-- MODAL 2: PROPOSE SKILL SWAP OFFER -->
+    <div id="modal-swap" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="glass-card max-w-md w-full rounded-3xl p-6 border border-white/10">
+            <div class="flex justify-between items-center mb-4 pb-2 border-b border-gray-800">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-handshake text-accentemerald"></i> Send Skill Swap Offer
+                </h3>
+                <button onclick="closeSwapModal()" class="text-gray-400 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="swap-target-info" class="mb-4 p-3 rounded-2xl bg-gray-900/80 border border-gray-800 flex items-center gap-3">
+                <img id="swap-target-avatar" src="" class="w-10 h-10 rounded-full">
+                <div>
+                    <div id="swap-target-name" class="font-bold text-sm text-white">Target Peer</div>
+                    <div id="swap-target-teaches" class="text-xs text-accentpurple font-medium">Teaches: ...</div>
+                </div>
+            </div>
+
+            <form onsubmit="handleSendSwapOffer(event)" class="space-y-4">
+                <input type="hidden" id="swap-target-id">
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Which of your skills will you offer in exchange?</label>
+                    <select id="swap-offer-skill" class="w-full bg-gray-900 text-white text-sm rounded-xl px-3.5 py-2.5 border border-gray-800 focus:border-accentpurple outline-none">
+                        <!-- Options generated from user's teach skills -->
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Personal Intro / Note</label>
+                    <textarea id="swap-offer-msg" rows="3" required placeholder="Hi! I saw you teach Python. I can offer 1-on-1 UI Design sessions in return..." class="w-full bg-gray-900 text-white text-xs rounded-xl p-3 border border-gray-800 focus:border-accentpurple outline-none resize-none"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeSwapModal()" class="px-4 py-2 rounded-xl text-gray-400 hover:text-white text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold text-xs shadow-lg hover:opacity-90">Send Proposal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Request modal: publish the skill you want, what you can offer, category, and details. -->
+    <!-- MODAL 3: POST NEW REQUEST ON BOARD -->
+    <div id="modal-post" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="glass-card max-w-md w-full rounded-3xl p-6 border border-white/10">
+            <div class="flex justify-between items-center mb-4 pb-2 border-b border-gray-800">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-bullhorn text-accentcyan"></i> Post Community Swap Request
+                </h3>
+                <button onclick="closeNewPostModal()" class="text-gray-400 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleCreateRequestPost(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Skill You Want To Learn</label>
+                    <input type="text" id="post-want-skill" required placeholder="e.g. French, React.js, Video Editing" class="w-full bg-gray-900 text-white text-sm rounded-xl px-3.5 py-2 border border-gray-800 focus:border-accentcyan outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Skill You Offer in Return</label>
+                    <input type="text" id="post-offer-skill" required placeholder="e.g. Python Basics, Guitar Lessons" class="w-full bg-gray-900 text-white text-sm rounded-xl px-3.5 py-2 border border-gray-800 focus:border-accentcyan outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Category</label>
+                    <select id="post-category" class="w-full bg-gray-900 text-white text-sm rounded-xl px-3.5 py-2 border border-gray-800 focus:border-accentcyan outline-none">
+                        <option value="Tech">Tech & Coding</option>
+                        <option value="Coding">Coding</option>
+                        <option value="Design">Design & Creative</option>
+                        <option value="Languages">Languages</option>
+                        <option value="Music">Music & Audio</option>
+                        <option value="Business">Business</option>
+                        <option value="Academics">Academics</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Details / Availability</label>
+                    <textarea id="post-details" rows="3" required placeholder="Looking for weekend sessions (approx 1 hr/week)..." class="w-full bg-gray-900 text-white text-xs rounded-xl p-3 border border-gray-800 focus:border-accentcyan outline-none resize-none"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeNewPostModal()" class="px-4 py-2 rounded-xl text-gray-400 hover:text-white text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-accentcyan to-blue-500 text-white font-bold text-xs shadow-lg hover:opacity-90">Publish Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Apply the selected palette and remember it in this browser.
+        function setTheme(theme) {
+            const allowedThemes = ['ocean', 'forest', 'sunset', 'lavender', 'slate'];
+            const selected = allowedThemes.includes(theme) ? theme : 'ocean';
+            document.body.dataset.theme = selected;
+            try { localStorage.setItem('skillswap_theme', selected); } catch (error) {}
+            const picker = document.getElementById('theme-select');
+            if (picker) picker.value = selected;
+        }
+        (function restoreTheme() {
+            let savedTheme = 'ocean';
+            try { savedTheme = localStorage.getItem('skillswap_theme') || 'ocean'; } catch (error) {}
+            setTheme(savedTheme);
+        })();
+
+        /* ==========================================================================
+           API CONFIGURATION & STATE MANAGEMENT
+           ========================================================================== */
+
+        const API_BASE_URL = `${window.location.origin}/api`;
+
+        // Current User Profile: id starts as null until PostgreSQL assigns a SERIAL numeric ID.
+        let currentUser = {
+            id: null,
+            loginId: '',
+            name: '',
+            avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=SkillSwap',
+            level: 'Intermediate',
+            bio: '',
+            teaches: [],
+            wants: []
+        };
+
+        // Active Connections/Chats, Proposals, Peers, and Community Requests State
+        let chats = [];
+        let activeChatId = null;
+        let chatRefreshTimer = null;
+        let isSendingMessage = false;
+        let peers = [];
+        let posts = [];
+        let incomingProposals = [];
+        let outgoingProposals = [];
+
+        /* ==========================================================================
+           BROWSER STORAGE HELPERS (UI PREFERENCES & SAVED USER ID)
+           ========================================================================== */
+
+        function safeStorageGet(key) {
+            try { return window.localStorage.getItem(key); }
+            catch (error) { console.warn('Browser storage is unavailable.', error); return null; }
+        }
+
+        function safeStorageSet(key, value) {
+            try { window.localStorage.setItem(key, value); }
+            catch (error) { console.warn('Could not save data in browser storage.', error); }
+        }
+
+        function safeStorageRemove(key) {
+            try { window.localStorage.removeItem(key); }
+            catch (error) { console.warn('Could not remove data from browser storage.', error); }
+        }
+
+        // Convert a valid numeric ID safely; returns null for non-numeric/empty values.
+        function toValidNumericId(value) {
+            if (value === null || value === undefined || value === '') return null;
+            const num = Number(value);
+            return Number.isInteger(num) && num > 0 ? num : null;
+        }
+
+        // Escape dynamic text before inserting into HTML strings.
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Show friendly status notifications for API actions or errors.
+        function showStatusBanner(message, type = 'info') {
+            const banner = document.getElementById('status-banner');
+            const text = document.getElementById('status-banner-text');
+            if (!banner || !text) return;
+
+            text.textContent = message;
+            banner.className = 'mb-4 px-4 py-3 rounded-2xl border text-xs font-semibold flex items-center justify-between ';
+            if (type === 'error') {
+                banner.className += 'bg-red-950/60 border-red-500/40 text-red-200';
+            } else if (type === 'success') {
+                banner.className += 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200';
+            } else {
+                banner.className += 'bg-cyan-950/60 border-cyan-500/40 text-cyan-200';
+            }
+            banner.classList.remove('hidden');
+        }
+
+        function hideStatusBanner() {
+            const banner = document.getElementById('status-banner');
+            if (banner) banner.classList.add('hidden');
+        }
+
+        /* ==========================================================================
+           DATA MAPPING BETWEEN POSTGRESQL API & FRONTEND FORMATS
+           ========================================================================== */
+
+        // Map a user object from GET /api/peers into the frontend peer card structure.
+        function mapApiPeerToFrontend(apiUser) {
+            const numericId = toValidNumericId(apiUser.id);
+            const category = apiUser.category || 'Tech';
+            const skillsOffered = Array.isArray(apiUser.skillsOffered) ? apiUser.skillsOffered : [];
+            const skillsWanted = Array.isArray(apiUser.skillsWanted) ? apiUser.skillsWanted : [];
+
+            return {
+                id: numericId,
+                name: apiUser.name || 'Community Peer',
+                avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(apiUser.name || String(numericId))}`,
+                level: 'Peer',
+                rating: '5.0',
+                reviewsCount: 8,
+                bio: apiUser.bio || 'Ready to exchange skills 1-on-1.',
+                category: category,
+                teaches: skillsOffered.map(skillName => ({ name: skillName, category: category })),
+                wants: skillsWanted
+            };
+        }
+
+        // Map a request object from GET /api/requests into the frontend Request Board card structure.
+        function mapApiRequestToFrontend(apiReq) {
+            const authorId = toValidNumericId(apiReq.userId);
+            const authorName = apiReq.authorName || 'Community Member';
+            const skillsWanted = Array.isArray(apiReq.skillsWanted) ? apiReq.skillsWanted : [];
+            const skillsOffered = Array.isArray(apiReq.skillsOffered) ? apiReq.skillsOffered : [];
+
+            return {
+                id: toValidNumericId(apiReq.id),
+                authorId: authorId,
+                authorName: authorName,
+                avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(authorName)}`,
+                title: apiReq.title || '',
+                wantSkill: skillsWanted.length > 0 ? skillsWanted.join(', ') : apiReq.title,
+                offerSkill: skillsOffered.length > 0 ? skillsOffered.join(', ') : 'Open to discuss',
+                category: apiReq.category || 'Tech',
+                details: apiReq.description || '',
+                timestamp: apiReq.createdAt ? new Date(apiReq.createdAt).toLocaleDateString() : 'Recent'
+            };
+        }
+
+        /* ==========================================================================
+           INITIALIZATION & BACKEND DATA LOADING
+           ========================================================================== */
+
+        window.onload = async function() {
+            const gate = document.getElementById('auth-gate');
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/me`, {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!response.ok) {
+                    gate.classList.remove('hidden');
+                    return;
+                }
+                const data = await response.json();
+                await startAuthenticatedApp(data.user);
+            } catch (error) {
+                console.error('Could not check SkillSwap session:', error);
+                showAuthFeedback('Cannot reach the SkillSwap server. Start the backend and refresh.', true);
+                gate.classList.remove('hidden');
+            }
+        };
+
+        let authMode = 'login';
+
+        function setAuthMode(mode) {
+            authMode = mode === 'register' ? 'register' : 'login';
+            const registering = authMode === 'register';
+            document.getElementById('auth-name-wrap').classList.toggle('hidden', !registering);
+            document.getElementById('auth-id-wrap').classList.toggle('hidden', registering);
+            document.getElementById('auth-login-tab').className = registering
+                ? 'rounded-lg px-3 py-2 text-sm font-semibold text-slate-400'
+                : 'rounded-lg bg-cyan-500/20 px-3 py-2 text-sm font-semibold text-cyan-200';
+            document.getElementById('auth-register-tab').className = registering
+                ? 'rounded-lg bg-cyan-500/20 px-3 py-2 text-sm font-semibold text-cyan-200'
+                : 'rounded-lg px-3 py-2 text-sm font-semibold text-slate-400';
+            document.getElementById('auth-submit').textContent = registering ? 'Create account' : 'Login';
+            document.getElementById('auth-password').autocomplete = registering ? 'new-password' : 'current-password';
+            showAuthFeedback('');
+        }
+
+        function showAuthFeedback(message, isError = false) {
+            const el = document.getElementById('auth-feedback');
+            if (!el) return;
+            el.textContent = message;
+            el.classList.toggle('hidden', !message);
+            el.className = message
+                ? `rounded-xl border px-3 py-2 text-sm ${isError ? 'border-red-500/30 bg-red-950/40 text-red-200' : 'border-emerald-500/30 bg-emerald-950/40 text-emerald-200'}`
+                : 'hidden';
+        }
+
+        async function handleAuthSubmit(event) {
+            event.preventDefault();
+            const button = document.getElementById('auth-submit');
+            const password = document.getElementById('auth-password').value;
+            const payload = { password };
+            if (authMode === 'register') {
+                payload.name = document.getElementById('auth-name').value.trim();
+            } else {
+                payload.loginId = document.getElementById('auth-login-id').value.trim();
+            }
+
+            button.disabled = true;
+            button.textContent = authMode === 'register' ? 'Creating account…' : 'Signing in…';
+            showAuthFeedback('');
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/${authMode}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (!response.ok || !data.user) throw new Error(data.error || 'Authentication failed.');
+
+                if (authMode === 'register') {
+                    showAuthFeedback(`Account created! Your SkillSwap ID is ${data.user.loginId}. Save this ID somewhere safe.`);
+                    window.alert(`Your new SkillSwap ID is: ${data.user.loginId}\n\nSave it. You will need it to log in again.`);
+                }
+                await startAuthenticatedApp(data.user);
+            } catch (error) {
+                showAuthFeedback(error.message || 'Could not sign in.', true);
+            } finally {
+                button.disabled = false;
+                button.textContent = authMode === 'register' ? 'Create account' : 'Login';
+            }
+        }
+
+        async function startAuthenticatedApp(user) {
+            currentUser = {
+                id: toValidNumericId(user.id),
+                loginId: String(user.loginId || ''),
+                name: user.name || '',
+                avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(user.name || 'SkillSwap')}`,
+                level: safeStorageGet('skillswap_user_level') || 'Intermediate',
+                bio: user.bio || '',
+                teaches: (user.skillsOffered || []).map(name => ({ name, category: user.category || 'Tech' })),
+                wants: user.skillsWanted || []
+            };
+            safeStorageSet('skillswap_user_id', String(currentUser.id));
+            document.getElementById('auth-gate').classList.add('hidden');
+            await initializeFromBackend();
+            updateProfileHeader();
+            renderPeers();
+            renderPosts();
+            renderProposals();
+            renderChatsList();
+        }
+
+        async function logoutSkillSwap() {
+            try {
+                await fetch(`${API_BASE_URL}/auth/logout`, {
+                    method: 'POST',
+                    credentials: 'same-origin'
+                });
+            } catch (error) {
+                console.warn('Logout request could not reach the server:', error);
+            }
+            if (chatRefreshTimer) clearInterval(chatRefreshTimer);
+            chatRefreshTimer = null;
+            activeChatId = null;
+            isSendingMessage = false;
+            chats = [];
+            incomingProposals = [];
+            outgoingProposals = [];
+            currentUser = { id: null, loginId: '', name: '', avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=SkillSwap', level: 'Intermediate', bio: '', teaches: [], wants: [] };
+            safeStorageRemove('skillswap_user_id');
+            safeStorageRemove('skillswap_chats');
+            resetChatWindow();
+            document.getElementById('auth-password').value = '';
+            document.getElementById('auth-gate').classList.remove('hidden');
+            setAuthMode('login');
+            showAuthFeedback('You have been logged out.');
+        }
+
+        // Load peers, requests, proposals, and accepted connections from PostgreSQL.
+        async function initializeFromBackend() {
+            const savedUserId = toValidNumericId(currentUser.id) || toValidNumericId(safeStorageGet('skillswap_user_id'));
+            const savedLevel = safeStorageGet('skillswap_user_level') || 'Intermediate';
+
+            await Promise.all([
+                fetchPeersFromBackend(savedUserId, savedLevel),
+                fetchRequestsFromBackend()
+            ]);
+
+            await refreshProposalsAndConnections();
+        }
+
+        async function refreshProposalsAndConnections() {
+            const userId = toValidNumericId(currentUser.id);
+            if (!userId) {
+                incomingProposals = [];
+                outgoingProposals = [];
+                chats = [];
+                renderProposals();
+                renderChatsList();
+                return;
+            }
+
+            const [proposalsLoaded, connectionsLoaded] = await Promise.all([
+                fetchProposalsFromBackend(userId, true),
+                fetchConnectionsFromBackend(userId, true)
+            ]);
+
+            if (!proposalsLoaded && !connectionsLoaded) {
+                showStatusBanner('Could not load proposals or active connections from the server.', 'error');
+            } else if (!proposalsLoaded) {
+                showStatusBanner('Could not load swap proposals from the server.', 'error');
+            } else if (!connectionsLoaded) {
+                showStatusBanner('Could not load active connections from the server.', 'error');
+            }
+
+            renderProposals();
+            renderChatsList();
+        }
+
+        async function fetchPeersFromBackend(savedUserId = null, savedLevel = 'Intermediate') {
+            try {
+                const response = await fetch(`${API_BASE_URL}/peers`, {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!response.ok) {
+                    throw new Error(`Server returned ${response.status}`);
+                }
+
+                const data = await response.json();
+                const mappedUsers = Array.isArray(data) ? data.map(mapApiPeerToFrontend) : [];
+
+                // Restore the current user's profile from PostgreSQL while preserving loginId.
+                const targetId = savedUserId || toValidNumericId(currentUser.id);
+                if (targetId) {
+                    const matchedUser = mappedUsers.find(u => u.id === targetId);
+                    if (matchedUser) {
+                        currentUser = {
+                            id: matchedUser.id,
+                            loginId: currentUser.loginId || '',
+                            name: matchedUser.name,
+                            avatar: matchedUser.avatar,
+                            level: savedLevel,
+                            bio: matchedUser.bio,
+                            teaches: matchedUser.teaches,
+                            wants: matchedUser.wants
+                        };
+                    } else {
+                        safeStorageRemove('skillswap_user_id');
+                        currentUser.id = null;
+                    }
+                }
+
+                // Exclude the current user's own database profile from the peer browsing list.
+                peers = currentUser.id
+                    ? mappedUsers.filter(u => u.id !== currentUser.id)
+                    : mappedUsers;
+
+            } catch (error) {
+                console.error('Failed to load peers from backend:', error);
+                showStatusBanner('Could not connect to the backend server. Ensure Node.js & PostgreSQL are running.', 'error');
+            }
+        }
+
+        async function fetchRequestsFromBackend() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/requests`, {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!response.ok) {
+                    throw new Error(`Server returned ${response.status}`);
+                }
+
+                const data = await response.json();
+                posts = Array.isArray(data) ? data.map(mapApiRequestToFrontend) : [];
+            } catch (error) {
+                console.error('Failed to load community requests from backend:', error);
+            }
+        }
+
+        // Retrieve incoming and outgoing proposals from PostgreSQL for the current user.
+        async function fetchProposalsFromBackend(userId, suppressErrorBanner = false) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/proposals/${userId}`, {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!response.ok) {
+                    throw new Error(`Server returned ${response.status}`);
+                }
+
+                const data = await response.json();
+                incomingProposals = Array.isArray(data.incoming) ? data.incoming : [];
+                outgoingProposals = Array.isArray(data.outgoing) ? data.outgoing : [];
+                return true;
+            } catch (error) {
+                console.error('Failed to load proposals from backend:', error);
+                if (!suppressErrorBanner) {
+                    showStatusBanner('Could not load swap proposals from the server.', 'error');
+                }
+                return false;
+            }
+        }
+
+        // Retrieve accepted connections from PostgreSQL and preserve in-memory messages for the active chat.
+        async function fetchConnectionsFromBackend(userId, suppressErrorBanner = false) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/connections/${userId}`, {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!response.ok) {
+                    throw new Error(`Server returned ${response.status}`);
+                }
+
+                const connectionsData = await response.json();
+                const previousChatsMap = new Map(chats.map(c => [c.peerId, c]));
+                const seenPeerIds = new Set();
+                const mergedChats = [];
+
+                if (Array.isArray(connectionsData)) {
+                    connectionsData.forEach(conn => {
+                        const peerId = toValidNumericId(conn.id);
+                        if (!peerId || seenPeerIds.has(peerId)) return;
+                        seenPeerIds.add(peerId);
+
+                        const existingChat = previousChatsMap.get(peerId);
+                        mergedChats.push({
+                            peerId: peerId,
+                            peerName: conn.name || 'Connected Peer',
+                            peerAvatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(conn.name || String(peerId))}`,
+                            skillsOffered: Array.isArray(conn.skillsOffered) ? conn.skillsOffered : [],
+                            messages: existingChat && Array.isArray(existingChat.messages)
+                                ? existingChat.messages
+                                : []
+                        });
+                    });
+                }
+
+                chats = mergedChats;
+
+                // Reset active chat panel if the previously selected chat is no longer in accepted connections
+                if (activeChatId && !chats.some(c => c.peerId === activeChatId)) {
+                    activeChatId = null;
+                    resetChatWindow();
+                } else if (activeChatId) {
+                    await loadMessagesFromBackend(activeChatId, false);
+                }
+                return true;
+            } catch (error) {
+                console.error('Failed to load active connections from backend:', error);
+                if (!suppressErrorBanner) {
+                    showStatusBanner('Could not load active connections from the server.', 'error');
+                }
+                return false;
+            }
+        }
+
+        function resetChatWindow() {
+            document.getElementById('chat-active-name').textContent = 'Select a Peer';
+            document.getElementById('chat-active-avatar').src = 'https://api.dicebear.com/7.x/bottts/svg?seed=Select';
+            document.getElementById('chat-active-skills').textContent = 'Choose an accepted connection from the left panel to start chatting';
+            document.getElementById('chat-actions').classList.add('hidden');
+            document.getElementById('chat-input-area').classList.add('hidden');
+            document.getElementById('chat-messages').innerHTML = `
+                <div class="h-full flex flex-col items-center justify-center text-center text-gray-500 p-8 space-y-3">
+                    <div class="w-16 h-16 rounded-2xl bg-gray-800/50 flex items-center justify-center text-2xl text-gray-600">
+                        <i class="fa-solid fa-comments"></i>
+                    </div>
+                    <p class="text-sm">Click on an accepted connection to open the exchange channel.</p>
+                </div>
+            `;
+        }
+
+        /* ==========================================================================
+           INTELLIGENT MATCH CALCULATOR
+           ========================================================================== */
+
+        function calculateMatchScore(peer) {
+            const userTeaches = currentUser.teaches.map(s => s.name.toLowerCase());
+            const userWants = currentUser.wants.map(s => s.toLowerCase());
+
+            const peerTeaches = peer.teaches.map(s => s.name.toLowerCase());
+            const peerWants = peer.wants.map(s => s.toLowerCase());
+
+            let userGivesMatch = false; // Does user teach what peer wants?
+            let userGetsMatch = false;  // Does peer teach what user wants?
+
+            for (let teach of userTeaches) {
+                if (peerWants.some(w => w.includes(teach) || teach.includes(w))) {
+                    userGivesMatch = true;
+                    break;
+                }
+            }
+
+            for (let pTeach of peerTeaches) {
+                if (userWants.some(w => w.includes(pTeach) || pTeach.includes(w))) {
+                    userGetsMatch = true;
+                    break;
+                }
+            }
+
+            if (userGivesMatch && userGetsMatch) return 98; // Perfect mutual swap match
+            if (userGetsMatch) return 85;                   // High match (They teach what you want)
+            if (userGivesMatch) return 65;                  // Medium match (You teach what they want)
+
+            const categoryOverlap = peer.teaches.some(t => userWants.some(w => w.toLowerCase().includes(t.category.toLowerCase())));
+            if (categoryOverlap) return 45;
+
+            return 25; // Base default potential match
+        }
+
+        /* ==========================================================================
+           UI NAVIGATION & RENDERING
+           ========================================================================== */
+
+        function switchTab(tab) {
+            document.getElementById('view-explore').classList.add('hidden');
+            document.getElementById('view-board').classList.add('hidden');
+            document.getElementById('view-chats').classList.add('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = "nav-btn px-4 py-2 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800/60 transition-all";
+            });
+
+            if (tab === 'explore') {
+                document.getElementById('view-explore').classList.remove('hidden');
+                document.getElementById('nav-explore').className = "nav-btn px-4 py-2 rounded-lg text-sm font-medium text-white bg-accentpurple/30 border border-accentpurple/40";
+            } else if (tab === 'board') {
+                document.getElementById('view-board').classList.remove('hidden');
+                document.getElementById('nav-board').className = "nav-btn px-4 py-2 rounded-lg text-sm font-medium text-white bg-accentcyan/30 border border-accentcyan/40";
+            } else if (tab === 'chats') {
+                document.getElementById('view-chats').classList.remove('hidden');
+                document.getElementById('nav-chats').className = "nav-btn px-4 py-2 rounded-lg text-sm font-medium text-white bg-accentemerald/30 border border-accentemerald/40";
+                refreshProposalsAndConnections();
+            }
+        }
+
+        function toggleMobileNav() {
+            const menu = document.getElementById('mobile-menu');
+            menu.classList.toggle('hidden');
+        }
+
+        function updateProfileHeader() {
+            const hasProfile = toValidNumericId(currentUser.id) !== null && currentUser.name;
+            document.getElementById('header-name').textContent = hasProfile ? currentUser.name : 'Create Profile';
+            document.getElementById('header-avatar').src = currentUser.avatar;
+            document.getElementById('header-skills-count').textContent = hasProfile
+                ? `ID #${currentUser.id} • Teaches ${currentUser.teaches.length} • Wants ${currentUser.wants.length}`
+                : 'Click to set up profile';
+        }
+
+        function renderPeers() {
+            const grid = document.getElementById('peers-grid');
+            const search = document.getElementById('search-input').value.toLowerCase();
+            const category = document.getElementById('category-filter').value;
+            const minMatch = parseInt(document.getElementById('match-filter').value);
+
+            grid.innerHTML = '';
+
+            let filtered = peers.map(p => ({ ...p, matchScore: calculateMatchScore(p) }));
+
+            filtered = filtered.filter(p => {
+                const matchesSearch = p.name.toLowerCase().includes(search) || 
+                    p.teaches.some(t => t.name.toLowerCase().includes(search)) ||
+                    p.wants.some(w => w.toLowerCase().includes(search));
+
+                const matchesCat = category === 'ALL' ||
+                    p.category === category ||
+                    p.teaches.some(t => t.category === category);
+                const matchesScore = p.matchScore >= minMatch;
+
+                return matchesSearch && matchesCat && matchesScore;
+            });
+
+            filtered.sort((a, b) => b.matchScore - a.matchScore);
+
+            document.getElementById('peer-count').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12 text-gray-400 glass-card rounded-2xl">
+                        <i class="fa-solid fa-user-slash text-3xl mb-3 text-gray-600"></i>
+                        <p class="text-sm font-semibold">No matching skill peers found.</p>
+                        <p class="text-xs text-gray-500 mt-1">Try relaxing your search or filters.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(peer => {
+                const badgeColor = peer.matchScore >= 80 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
+                                  peer.matchScore >= 50 ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' :
+                                  'bg-gray-800 text-gray-300 border-gray-700';
+
+                const card = document.createElement('div');
+                card.className = "glass-card rounded-3xl p-5 border border-white/10 hover:border-accentpurple/50 transition-all duration-300 flex flex-col justify-between hover:-translate-y-1";
+
+                card.innerHTML = `
+                    <div>
+                        <!-- Top Row: Avatar + Match Score -->
+                        <div class="flex items-start justify-between gap-3 mb-4">
+                            <div class="flex items-center gap-3">
+                                <img src="${peer.avatar}" class="w-12 h-12 rounded-2xl bg-gray-800/80 p-1 border border-white/10">
+                                <div>
+                                    <h3 class="font-bold text-white text-base leading-snug">${escapeHtml(peer.name)}</h3>
+                                    <div class="flex items-center gap-2 text-xs text-gray-400 mt-0.5">
+                                        <span><i class="fa-solid fa-star text-yellow-400 text-[10px] mr-1"></i>${peer.rating || '5.0'} (${peer.reviewsCount || 8})</span>
+                                        <span>•</span>
+                                        <span class="text-gray-300">${escapeHtml(peer.category || peer.level)}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-black border ${badgeColor} flex items-center gap-1">
+                                <i class="fa-solid fa-bolt text-[10px]"></i> ${peer.matchScore}% Match
+                            </span>
+                        </div>
+
+                        <p class="text-xs text-gray-300 mb-4 line-clamp-2 leading-relaxed">${escapeHtml(peer.bio)}</p>
+
+                        <!-- Skills Teaches Section -->
+                        <div class="mb-3">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-purple-400 block mb-1.5">
+                                <i class="fa-solid fa-chalkboard-user mr-1"></i> Teaches (Specialty):
+                            </span>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${peer.teaches.map(t => `<span class="px-2.5 py-0.5 rounded-lg bg-purple-950/60 text-purple-200 border border-purple-500/30 text-xs font-medium">${escapeHtml(t.name)}</span>`).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Skills Wants Section -->
+                        <div class="mb-5">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-cyan-400 block mb-1.5">
+                                <i class="fa-solid fa-graduation-cap mr-1"></i> Wants to Learn:
+                            </span>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${peer.wants.map(w => `<span class="px-2.5 py-0.5 rounded-lg bg-cyan-950/60 text-cyan-200 border border-cyan-500/30 text-xs font-medium">${escapeHtml(w)}</span>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Action Button -->
+                    <button onclick="openSwapModal(${peer.id})" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-accentpurple to-accentcyan hover:opacity-95 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-arrows-rotate"></i> Propose Skill Swap
+                    </button>
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        function renderPosts() {
+            const container = document.getElementById('requests-container');
+            container.innerHTML = '';
+
+            if (posts.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-8 text-gray-400 glass-card rounded-2xl">No open requests yet. Be the first to post!</div>`;
+                return;
+            }
+
+            posts.forEach(post => {
+                const card = document.createElement('div');
+                card.className = "glass-card p-5 rounded-2xl border border-white/10 space-y-4";
+
+                const isOwnPost = currentUser.id !== null && post.authorId === currentUser.id;
+                const canReply = post.authorId !== null && !isOwnPost;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <img src="${post.avatar}" class="w-8 h-8 rounded-full bg-gray-800">
+                            <div>
+                                <span class="text-xs font-bold text-white block">${escapeHtml(post.authorName)}</span>
+                                <span class="text-[10px] text-gray-400">${escapeHtml(post.timestamp || 'Recent')}</span>
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md bg-gray-800 text-gray-300 text-[10px] font-semibold">${escapeHtml(post.category)}</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 p-3 rounded-xl bg-gray-950/60 border border-gray-800 text-xs">
+                        <div>
+                            <span class="text-gray-400 text-[10px] block">LOOKING FOR:</span>
+                            <span class="text-cyan-300 font-bold">${escapeHtml(post.wantSkill)}</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-400 text-[10px] block">OFFERING IN RETURN:</span>
+                            <span class="text-purple-300 font-bold">${escapeHtml(post.offerSkill)}</span>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-gray-300 leading-relaxed">${escapeHtml(post.details)}</p>
+
+                    <button
+                        ${canReply ? '' : 'disabled'}
+                        data-author-id="${post.authorId ?? ''}"
+                        data-author-name="${encodeURIComponent(post.authorName)}"
+                        data-avatar="${encodeURIComponent(post.avatar)}"
+                        data-offer-skill="${encodeURIComponent(post.offerSkill)}"
+                        onclick="handleAcceptRequestFromButton(this)"
+                        class="w-full py-2 rounded-xl bg-gray-800 hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed text-cyan-400 font-bold text-xs border border-gray-700 transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-handshake"></i> ${isOwnPost ? 'Your Request' : 'Offer Swap / Reply'}
+                    </button>
+                `;
+
+                container.appendChild(card);
+            });
+        }
+
+        /* ==========================================================================
+           PROPOSALS RENDERING & ACCEPT / REJECT HANDLERS
+           ========================================================================== */
+
+        function getProposalStatusBadge(status) {
+            if (status === 'ACCEPTED') {
+                return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">ACCEPTED</span>`;
+            }
+            if (status === 'REJECTED') {
+                return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/40">REJECTED</span>`;
+            }
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">PENDING</span>`;
+        }
+
+        function renderProposals() {
+            const incomingContainer = document.getElementById('incoming-proposals-list');
+            const outgoingContainer = document.getElementById('outgoing-proposals-list');
+            const incomingCountEl = document.getElementById('incoming-proposals-count');
+            const outgoingCountEl = document.getElementById('outgoing-proposals-count');
+            const navBadge = document.getElementById('nav-pending-badge');
+
+            const pendingIncoming = incomingProposals.filter(p => p.status === 'PENDING');
+            const visibleIncoming = incomingProposals.filter(p => p.status !== 'REJECTED');
+
+            if (incomingCountEl) incomingCountEl.textContent = visibleIncoming.length;
+            if (outgoingCountEl) outgoingCountEl.textContent = outgoingProposals.length;
+
+            if (navBadge) {
+                if (pendingIncoming.length > 0) {
+                    navBadge.textContent = pendingIncoming.length;
+                    navBadge.classList.remove('hidden');
+                } else {
+                    navBadge.classList.add('hidden');
+                }
+            }
+
+            if (!incomingContainer || !outgoingContainer) return;
+
+            if (!toValidNumericId(currentUser.id)) {
+                incomingContainer.innerHTML = `<div class="p-4 rounded-xl bg-gray-900/50 border border-gray-800 text-xs text-gray-400">Create or load your profile to view incoming proposals.</div>`;
+                outgoingContainer.innerHTML = `<div class="p-4 rounded-xl bg-gray-900/50 border border-gray-800 text-xs text-gray-400">Create or load your profile to view outgoing proposals.</div>`;
+                return;
+            }
+
+            // Render Incoming Proposals (Received by Current User)
+            if (visibleIncoming.length === 0) {
+                incomingContainer.innerHTML = `<div class="p-4 rounded-xl bg-gray-900/50 border border-gray-800 text-xs text-gray-400">No incoming proposals right now.</div>`;
+            } else {
+                incomingContainer.innerHTML = visibleIncoming.map(prop => {
+                    const senderAvatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(prop.senderName || String(prop.senderId))}`;
+                    const dateLabel = prop.createdAt ? new Date(prop.createdAt).toLocaleDateString() : 'Recent';
+                    const isPending = prop.status === 'PENDING';
+
+                    return `
+                        <div class="p-3.5 rounded-xl bg-gray-900/70 border border-gray-800 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <img src="${senderAvatar}" class="w-8 h-8 rounded-full bg-gray-800 shrink-0">
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-bold text-white truncate">From: ${escapeHtml(prop.senderName)}</div>
+                                        <div class="text-[10px] text-gray-400">Proposal #${prop.id} • ${escapeHtml(dateLabel)}</div>
+                                    </div>
+                                </div>
+                                ${getProposalStatusBadge(prop.status)}
+                            </div>
+
+                            <p class="text-xs text-gray-200 bg-gray-950/60 p-2.5 rounded-lg border border-gray-800/80 leading-relaxed">${escapeHtml(prop.message)}</p>
+
+                            ${isPending ? `
+                                <div class="flex items-center justify-end gap-2 pt-1">
+                                    <button onclick="handleRejectProposal(${prop.id})" class="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 text-xs font-bold transition-all flex items-center gap-1">
+                                        <i class="fa-solid fa-xmark"></i> Reject
+                                    </button>
+                                    <button onclick="handleAcceptProposal(${prop.id}, ${prop.senderId})" class="px-3.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-all flex items-center gap-1">
+                                        <i class="fa-solid fa-check"></i> Accept
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Render Outgoing Proposals (Sent by Current User)
+            if (outgoingProposals.length === 0) {
+                outgoingContainer.innerHTML = `<div class="p-4 rounded-xl bg-gray-900/50 border border-gray-800 text-xs text-gray-400">You haven't sent any swap proposals yet.</div>`;
+            } else {
+                outgoingContainer.innerHTML = outgoingProposals.map(prop => {
+                    const receiverAvatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(prop.receiverName || String(prop.receiverId))}`;
+                    const dateLabel = prop.createdAt ? new Date(prop.createdAt).toLocaleDateString() : 'Recent';
+
+                    return `
+                        <div class="p-3.5 rounded-xl bg-gray-900/70 border border-gray-800 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <img src="${receiverAvatar}" class="w-8 h-8 rounded-full bg-gray-800 shrink-0">
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-bold text-white truncate">To: ${escapeHtml(prop.receiverName)}</div>
+                                        <div class="text-[10px] text-gray-400">Proposal #${prop.id} • ${escapeHtml(dateLabel)}</div>
+                                    </div>
+                                </div>
+                                ${getProposalStatusBadge(prop.status)}
+                            </div>
+
+                            <p class="text-xs text-gray-300 bg-gray-950/60 p-2.5 rounded-lg border border-gray-800/80 leading-relaxed">${escapeHtml(prop.message)}</p>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // Accept an incoming PENDING proposal in PostgreSQL and open the accepted connection.
+        async function handleAcceptProposal(proposalId, senderId) {
+            const userId = toValidNumericId(currentUser.id);
+            if (!userId) {
+                showStatusBanner('Please create or load your profile first.', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/proposals/${proposalId}/accept`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ userId })
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to accept proposal');
+                }
+
+                await refreshProposalsAndConnections();
+
+                const numericSenderId = toValidNumericId(senderId);
+                if (numericSenderId && chats.some(c => c.peerId === numericSenderId)) {
+                    selectChat(numericSenderId);
+                }
+
+                showStatusBanner(data.message || 'Proposal accepted! Connection established.', 'success');
+            } catch (error) {
+                console.error('Error accepting proposal:', error);
+                showStatusBanner(`Could not accept proposal: ${error.message}`, 'error');
+            }
+        }
+
+        // Reject an incoming PENDING proposal in PostgreSQL without creating a connection.
+        async function handleRejectProposal(proposalId) {
+            const userId = toValidNumericId(currentUser.id);
+            if (!userId) {
+                showStatusBanner('Please create or load your profile first.', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/proposals/${proposalId}/reject`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ userId })
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to reject proposal');
+                }
+
+                await refreshProposalsAndConnections();
+                showStatusBanner(data.message || 'Proposal rejected.', 'info');
+            } catch (error) {
+                console.error('Error rejecting proposal:', error);
+                showStatusBanner(`Could not reject proposal: ${error.message}`, 'error');
+            }
+        }
+
+        /* ==========================================================================
+           CHAT & ACTIVE CONNECTIONS LOGIC (POSTGRESQL-BACKED)
+           ========================================================================== */
+
+        function renderChatsList() {
+            const list = document.getElementById('chats-list');
+            list.innerHTML = '';
+
+            document.getElementById('active-chats-count').textContent = chats.length;
+
+            if (chats.length === 0) {
+                list.innerHTML = `<div class="text-center py-6 text-xs text-gray-500">No active connections yet. Accept a proposal or wait for your sent proposal to be accepted!</div>`;
+                return;
+            }
+
+            chats.forEach(chat => {
+                const item = document.createElement('div');
+                const lastMsg = chat.messages[chat.messages.length - 1];
+                const isActive = chat.peerId === activeChatId;
+
+                item.className = `p-3 rounded-xl cursor-pointer transition-all flex items-center gap-3 border ${isActive ? 'bg-purple-950/40 border-accentpurple' : 'bg-gray-900/40 border-gray-800/80 hover:bg-gray-800/50'}`;
+                item.onclick = () => selectChat(chat.peerId);
+
+                item.innerHTML = `
+                    <img src="${chat.peerAvatar}" class="w-9 h-9 rounded-full bg-gray-800">
+                    <div class="flex-1 min-w-0">
+                        <div class="flex justify-between items-center">
+                            <h5 class="text-xs font-bold text-white truncate">${escapeHtml(chat.peerName)}</h5>
+                        </div>
+                        <p class="text-[11px] text-gray-400 truncate">${lastMsg ? escapeHtml(lastMsg.text) : 'Accepted connection • Click to chat'}</p>
+                    </div>
+                `;
+
+                list.appendChild(item);
+            });
+        }
+
+        function selectChat(peerId) {
+            const numericPeerId = toValidNumericId(peerId);
+            if (!numericPeerId) return;
+
+            const chat = chats.find(c => c.peerId === numericPeerId);
+            if (!chat) return;
+
+            activeChatId = numericPeerId;
+
+            document.getElementById('chat-active-name').textContent = chat.peerName;
+            document.getElementById('chat-active-avatar').src = chat.peerAvatar;
+            document.getElementById('chat-active-skills').textContent = chat.skillsOffered && chat.skillsOffered.length > 0
+                ? `Connected Peer • Teaches: ${chat.skillsOffered.join(', ')}`
+                : `Connected Peer • Direct Skill Exchange Channel`;
+
+            document.getElementById('chat-actions').classList.remove('hidden');
+            document.getElementById('chat-input-area').classList.remove('hidden');
+
+            renderMessages();
+            renderChatsList();
+
+            // Refresh only the conversation currently open, so new messages appear
+            // for both participants without needing a page reload.
+            if (chatRefreshTimer) clearInterval(chatRefreshTimer);
+            loadMessagesFromBackend(numericPeerId, true);
+            chatRefreshTimer = setInterval(() => {
+                if (activeChatId === numericPeerId && !isSendingMessage) {
+                    loadMessagesFromBackend(numericPeerId, false);
+                }
+            }, 3000);
+        }
+
+        async function loadMessagesFromBackend(peerId, showErrors = false) {
+            const userId = toValidNumericId(currentUser.id);
+            const otherUserId = toValidNumericId(peerId);
+
+            if (!userId || !otherUserId) return;
+
+            try {
+                const response = await fetch(
+                    `${API_BASE_URL}/messages/${userId}/${otherUserId}`,
+                    {
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    }
+                );
+
+                let data = {};
+                try {
+                    data = await response.json();
+                } catch (_) {}
+
+                if (!response.ok) {
+                    throw new Error(data.error || `Could not load messages (HTTP ${response.status})`);
+                }
+
+                const chat = chats.find(c => c.peerId === otherUserId);
+                if (!chat) return;
+
+                chat.messages = (Array.isArray(data.messages) ? data.messages : []).map(message => ({
+                    id: message.id,
+                    sender: toValidNumericId(message.senderId) === userId ? 'me' : 'peer',
+                    text: message.messageText || '',
+                    time: message.createdAt
+                        ? new Date(message.createdAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        })
+                        : 'Just now'
+                }));
+
+                // Do not redraw a different conversation if the user switched chats
+                // while this request was in flight.
+                if (activeChatId === otherUserId) {
+                    renderMessages();
+                    renderChatsList();
+                }
+            } catch (error) {
+                console.error('Load messages error:', error);
+                if (showErrors) {
+                    showStatusBanner(error.message || 'Could not load messages from the server.', 'error');
+                }
+            }
+        }
+
+        // Form submit handler: prevent the browser's default page navigation,
+        // save the message through the Express API, then reload the conversation.
+        async function handleSendMessage(e) {
+            if (e) e.preventDefault();
+            if (isSendingMessage) return;
+
+            const input = document.getElementById('chat-message-input');
+            const sendButton = document.getElementById('chat-send-btn');
+            const messageText = input ? input.value.trim() : '';
+            const senderId = toValidNumericId(currentUser.id);
+            const receiverId = toValidNumericId(activeChatId);
+
+            if (!messageText) return;
+
+            if (!senderId || !receiverId) {
+                showStatusBanner('Select an active connection and make sure your profile is loaded before sending.', 'error');
+                return;
+            }
+
+            isSendingMessage = true;
+            if (sendButton) sendButton.disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/messages`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        receiverId: receiverId,
+                        messageText: messageText
+                    })
+                });
+
+                let data = {};
+                try {
+                    data = await response.json();
+                } catch (_) {
+                    // Keep HTTP status as fallback error if non-JSON response
+                }
+
+                if (!response.ok) {
+                    throw new Error(data.error || `Message could not be sent (HTTP ${response.status})`);
+                }
+
+                if (input) input.value = '';
+                await loadMessagesFromBackend(receiverId, true);
+                renderChatsList();
+            } catch (error) {
+                console.error('Send message error:', error);
+                showStatusBanner(error.message || 'Could not send message. Please try again.', 'error');
+            } finally {
+                isSendingMessage = false;
+                if (sendButton) sendButton.disabled = false;
+                if (input) input.focus();
+            }
+        }
+
+        function renderMessages() {
+            const chat = chats.find(c => c.peerId === activeChatId);
+            const container = document.getElementById('chat-messages');
+            container.innerHTML = '';
+
+            if (!chat) return;
+
+            if (chat.messages.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center text-gray-400 p-6 space-y-2">
+                        <i class="fa-solid fa-handshake text-2xl text-emerald-400"></i>
+                        <p class="text-xs font-semibold text-white">You are connected with ${escapeHtml(chat.peerName)}!</p>
+                        <p class="text-xs text-gray-400">Send a message below to coordinate your skill swap session.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            chat.messages.forEach(msg => {
+                const isMe = msg.sender === 'me';
+                const msgDiv = document.createElement('div');
+                msgDiv.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+
+                msgDiv.innerHTML = `
+                    <div class="max-w-[80%] rounded-2xl px-4 py-2.5 text-xs ${isMe ? 'bg-gradient-to-r from-accentpurple to-indigo-600 text-white rounded-br-none' : 'bg-gray-800 text-gray-200 rounded-bl-none border border-gray-700'}">
+                        ${escapeHtml(msg.text)}
+                    </div>
+                    <span class="text-[9px] text-gray-500 mt-1 px-1">${escapeHtml(msg.time || 'Just now')}</span>
+                `;
+
+                container.appendChild(msgDiv);
+            });
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function triggerScheduleSession() {
+            const senderId = toValidNumericId(currentUser.id);
+            const receiverId = toValidNumericId(activeChatId);
+            if (!senderId || !receiverId || isSendingMessage) return;
+
+            const scheduleText = `📅 [SESSION REQUEST] Proposed a 45-min live skill swap session on Google Meet for tomorrow at 4:00 PM.`;
+            isSendingMessage = true;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/messages`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        receiverId: receiverId,
+                        messageText: scheduleText
+                    })
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to send session request');
+                }
+
+                await loadMessagesFromBackend(receiverId, true);
+                renderChatsList();
+            } catch (error) {
+                console.error('Schedule session error:', error);
+                showStatusBanner(error.message || 'Could not send session request.', 'error');
+            } finally {
+                isSendingMessage = false;
+            }
+        }
+
+        /* ==========================================================================
+           MODALS & POSTGRESQL-BACKED FORM HANDLERS
+           ========================================================================== */
+
+        function openProfileModal() {
+            document.getElementById('input-profile-name').value = currentUser.name;
+            document.getElementById('input-profile-bio').value = currentUser.bio;
+            document.getElementById('input-profile-level').value = currentUser.level || 'Intermediate';
+
+            renderTeachSkillTags();
+            renderLearnSkillTags();
+
+            document.getElementById('modal-profile').classList.remove('hidden');
+        }
+
+        function closeProfileModal() {
+            document.getElementById('modal-profile').classList.add('hidden');
+        }
+
+        function renderTeachSkillTags() {
+            const container = document.getElementById('teach-skills-tags');
+            container.innerHTML = currentUser.teaches.map((s, idx) => `
+                <span class="px-2.5 py-1 rounded-lg bg-purple-900/60 text-purple-200 text-xs font-semibold flex items-center gap-1.5 border border-purple-500/30">
+                    ${escapeHtml(s.name)} <span class="text-[10px] text-purple-400">(${escapeHtml(s.category)})</span>
+                    <i onclick="removeTeachSkill(${idx})" class="fa-solid fa-xmark hover:text-red-400 cursor-pointer ml-1"></i>
+                </span>
+            `).join('');
+        }
+
+        function renderLearnSkillTags() {
+            const container = document.getElementById('learn-skills-tags');
+            container.innerHTML = currentUser.wants.map((w, idx) => `
+                <span class="px-2.5 py-1 rounded-lg bg-cyan-900/60 text-cyan-200 text-xs font-semibold flex items-center gap-1.5 border border-cyan-500/30">
+                    ${escapeHtml(w)}
+                    <i onclick="removeLearnSkill(${idx})" class="fa-solid fa-xmark hover:text-red-400 cursor-pointer ml-1"></i>
+                </span>
+            `).join('');
+        }
+
+        function addTeachSkill() {
+            const input = document.getElementById('input-add-teach');
+            const cat = document.getElementById('input-add-teach-cat').value;
+            const val = input.value.trim();
+
+            if (val) {
+                currentUser.teaches.push({ name: val, category: cat });
+                input.value = '';
+                renderTeachSkillTags();
+            }
+        }
+
+        function removeTeachSkill(idx) {
+            currentUser.teaches.splice(idx, 1);
+            renderTeachSkillTags();
+        }
+
+        function addLearnSkill() {
+            const input = document.getElementById('input-add-learn');
+            const val = input.value.trim();
+
+            if (val) {
+                currentUser.wants.push(val);
+                input.value = '';
+                renderLearnSkillTags();
+            }
+        }
+
+        function removeLearnSkill(idx) {
+            currentUser.wants.splice(idx, 1);
+            renderLearnSkillTags();
+        }
+
+        // Save profile to PostgreSQL via POST /api/profile and capture the PostgreSQL-generated numeric ID.
+        async function handleSaveProfile(e) {
+            e.preventDefault();
+
+            const name = document.getElementById('input-profile-name').value.trim();
+            const bio = document.getElementById('input-profile-bio').value.trim();
+            const level = document.getElementById('input-profile-level').value;
+
+            if (!name) {
+                showStatusBanner('Please enter your full name.', 'error');
+                return;
+            }
+
+            // Include any un-added text currently typed into the skill inputs
+            const pendingTeach = document.getElementById('input-add-teach').value.trim();
+            if (pendingTeach) {
+                const pendingCat = document.getElementById('input-add-teach-cat').value;
+                currentUser.teaches.push({ name: pendingTeach, category: pendingCat });
+                document.getElementById('input-add-teach').value = '';
+            }
+            const pendingLearn = document.getElementById('input-add-learn').value.trim();
+            if (pendingLearn) {
+                currentUser.wants.push(pendingLearn);
+                document.getElementById('input-add-learn').value = '';
+            }
+
+            const skillsOffered = currentUser.teaches.map(s => s.name);
+            const skillsWanted = [...currentUser.wants];
+            const primaryCategory = currentUser.teaches.length > 0 ? currentUser.teaches[0].category : 'Tech';
+            const existingNumericId = toValidNumericId(currentUser.id);
+
+            const payload = {
+                name,
+                bio,
+                skillsOffered,
+                skillsWanted,
+                category: primaryCategory
+            };
+
+            if (existingNumericId) {
+                payload.id = existingNumericId;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/profile`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+                if (!response.ok || !data.profile) {
+                    throw new Error(data.error || 'Failed to save profile');
+                }
+
+                const dbProfile = data.profile;
+                const generatedId = toValidNumericId(dbProfile.id);
+                const dbCategory = dbProfile.category || primaryCategory;
+
+                currentUser = {
+                    id: generatedId,
+                    loginId: currentUser.loginId || String(dbProfile.public_login_id || ''),
+                    name: dbProfile.name,
+                    avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(dbProfile.name)}`,
+                    level: level,
+                    bio: dbProfile.bio || '',
+                    teaches: Array.isArray(dbProfile.skills_offered)
+                        ? dbProfile.skills_offered.map((skillName, idx) => ({
+                            name: skillName,
+                            category: currentUser.teaches[idx]?.category || dbCategory
+                        }))
+                        : currentUser.teaches,
+                    wants: Array.isArray(dbProfile.skills_wanted) ? dbProfile.skills_wanted : skillsWanted
+                };
+
+                if (generatedId) {
+                    safeStorageSet('skillswap_user_id', String(generatedId));
+                }
+                safeStorageSet('skillswap_user_level', level);
+
+                updateProfileHeader();
+                closeProfileModal();
+                await fetchPeersFromBackend(generatedId, level);
+                await refreshProposalsAndConnections();
+                renderPeers();
+                renderPosts();
+
+                showStatusBanner(
+                    existingNumericId
+                        ? `Profile updated in PostgreSQL (User ID #${generatedId}).`
+                        : `Profile created in PostgreSQL with User ID #${generatedId}.`,
+                    'success'
+                );
+            } catch (error) {
+                console.error('Error saving profile:', error);
+                showStatusBanner(`Could not save profile: ${error.message}`, 'error');
+            }
+        }
+
+        // SWAP OFFER MODAL HANDLERS
+        function openSwapModal(peerId) {
+            const numericPeerId = toValidNumericId(peerId);
+            const peer = peers.find(p => p.id === numericPeerId);
+            if (!peer) return;
+
+            if (!toValidNumericId(currentUser.id)) {
+                showStatusBanner('Please create and save your profile first so PostgreSQL assigns your User ID.', 'error');
+                openProfileModal();
+                return;
+            }
+
+            document.getElementById('swap-target-id').value = peer.id;
+            document.getElementById('swap-target-name').textContent = peer.name;
+            document.getElementById('swap-target-avatar').src = peer.avatar;
+            document.getElementById('swap-target-teaches').textContent = `Teaches: ${peer.teaches.map(t => t.name).join(', ')}`;
+
+            const select = document.getElementById('swap-offer-skill');
+            if (currentUser.teaches.length > 0) {
+                select.innerHTML = currentUser.teaches.map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)} (${escapeHtml(t.category)})</option>`).join('');
+            } else {
+                select.innerHTML = `<option value="General Skill Exchange">General Skill Exchange</option>`;
+            }
+
+            document.getElementById('modal-swap').classList.remove('hidden');
+        }
+
+        function closeSwapModal() {
+            document.getElementById('modal-swap').classList.add('hidden');
+        }
+
+        // Send skill swap proposal to PostgreSQL via POST /api/proposals with status PENDING.
+        async function handleSendSwapOffer(e) {
+            e.preventDefault();
+
+            const senderId = toValidNumericId(currentUser.id);
+            const receiverId = toValidNumericId(document.getElementById('swap-target-id').value);
+            const offerSkill = document.getElementById('swap-offer-skill').value;
+            const note = document.getElementById('swap-offer-msg').value.trim();
+
+            if (!senderId) {
+                closeSwapModal();
+                showStatusBanner('Please create your profile first before sending a proposal.', 'error');
+                openProfileModal();
+                return;
+            }
+
+            if (!receiverId || !note) {
+                showStatusBanner('Valid recipient and message are required.', 'error');
+                return;
+            }
+
+            const peer = peers.find(p => p.id === receiverId);
+            if (!peer) return;
+
+            const proposalText = `🤝 [SWAP PROPOSAL] Offered to teach you: "${offerSkill}". Note: ${note}`;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/proposals`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        senderId,
+                        receiverId,
+                        message: proposalText
+                    })
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to send proposal');
+                }
+
+                document.getElementById('swap-offer-msg').value = '';
+                closeSwapModal();
+                await refreshProposalsAndConnections();
+                switchTab('chats');
+                showStatusBanner(`Swap proposal #${data.proposal?.id || ''} sent to ${peer.name} (Status: PENDING acceptance).`, 'success');
+            } catch (error) {
+                console.error('Error sending swap proposal:', error);
+                showStatusBanner(`Could not send proposal: ${error.message}`, 'error');
+            }
+        }
+
+        // POST REQUEST MODAL HANDLERS
+        function openNewPostModal() {
+            if (!toValidNumericId(currentUser.id)) {
+                showStatusBanner('Please create and save your profile first so your request links to your User ID.', 'error');
+                openProfileModal();
+                return;
+            }
+            document.getElementById('modal-post').classList.remove('hidden');
+        }
+
+        function closeNewPostModal() {
+            document.getElementById('modal-post').classList.add('hidden');
+        }
+
+        // Save new community request to PostgreSQL via POST /api/requests using currentUser.id.
+        async function handleCreateRequestPost(e) {
+            e.preventDefault();
+
+            const userId = toValidNumericId(currentUser.id);
+            if (!userId) {
+                closeNewPostModal();
+                showStatusBanner('Please create your profile first before posting a request.', 'error');
+                openProfileModal();
+                return;
+            }
+
+            const wantSkill = document.getElementById('post-want-skill').value.trim();
+            const offerSkill = document.getElementById('post-offer-skill').value.trim();
+            const details = document.getElementById('post-details').value.trim();
+
+            if (!wantSkill || !offerSkill || !details) {
+                showStatusBanner('Please fill in all fields before publishing.', 'error');
+                return;
+            }
+
+            const payload = {
+                userId,
+                title: `Looking for ${wantSkill} (Offering ${offerSkill})`,
+                description: details,
+                skillsOffered: [offerSkill],
+                skillsWanted: [wantSkill]
+            };
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/requests`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to publish request');
+                }
+
+                document.getElementById('post-want-skill').value = '';
+                document.getElementById('post-offer-skill').value = '';
+                document.getElementById('post-details').value = '';
+
+                closeNewPostModal();
+                await fetchRequestsFromBackend();
+                renderPosts();
+                switchTab('board');
+                showStatusBanner('Community request saved to PostgreSQL!', 'success');
+            } catch (error) {
+                console.error('Error creating community request:', error);
+                showStatusBanner(`Could not publish request: ${error.message}`, 'error');
+            }
+        }
+
+        // Safely read button data attributes to send a swap proposal to a request author.
+        function handleAcceptRequestFromButton(btn) {
+            const authorId = toValidNumericId(btn.dataset.authorId);
+            const authorName = decodeURIComponent(btn.dataset.authorName || 'Peer');
+            const avatar = decodeURIComponent(btn.dataset.avatar || '');
+            const offerSkill = decodeURIComponent(btn.dataset.offerSkill || '');
+            handleAcceptRequest(authorId, authorName, avatar, offerSkill);
+        }
+
+        async function handleAcceptRequest(authorId, authorName, avatar, offerSkill) {
+            const numericAuthorId = toValidNumericId(authorId);
+            if (!numericAuthorId) return;
+
+            const senderId = toValidNumericId(currentUser.id);
+            if (!senderId) {
+                showStatusBanner('Please create your profile first before replying to a request.', 'error');
+                openProfileModal();
+                return;
+            }
+
+            const replyText = `Hi ${authorName}! I saw your broadcast post offering "${offerSkill}". I would love to connect and swap skills with you!`;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/proposals`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        senderId,
+                        receiverId: numericAuthorId,
+                        message: replyText
+                    })
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to send reply proposal');
+                }
+
+                await refreshProposalsAndConnections();
+                switchTab('chats');
+                if (chats.some(c => c.peerId === numericAuthorId)) {
+                    selectChat(numericAuthorId);
+                }
+                showStatusBanner(`Proposal #${data.proposal?.id || ''} sent to ${authorName} (Status: PENDING acceptance).`, 'success');
+            } catch (error) {
+                console.error('Error recording request reply proposal:', error);
+                showStatusBanner(`Could not record proposal in database: ${error.message}`, 'error');
+            }
+        }
+    </script>
+
+    <!-- Register SkillSwap's service worker so the app shell can open when offline. -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(registration => console.log('SkillSwap service worker ready:', registration.scope))
+                    .catch(error => console.error('SkillSwap service worker registration failed:', error));
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,287 @@
+/*
+ * SkillSwap stylesheet: defines colors, typography, navigation, peer cards,
+ * buttons, forms, and modal appearance.
+ */
+/* Shared design variables keep the color palette consistent. */
+:root {
+  --bg-dark: #0fff2a;
+  --bg-card: rgba(30, 41, 59, 0.7);
+  --accent-primary: #8b5cf6;
+  --accent-secondary: #ec4899;
+  --gradient: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --border-color: rgba(255, 255, 255, 0.1);
+  --radius: 16px;
+}
+
+/* Reset default spacing and use predictable box sizing. */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+/* Set the overall page background, text color, and minimum height. */
+body {
+  background-color: var(--bg-dark);
+  color: var(--text-main);
+  min-height: 100vh;
+}
+
+/* Apply a gradient fill to text. */
+.gradient-text {
+  background: var(--gradient);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Navbar */
+/* Arrange header content and keep navigation visible while scrolling. */
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.2rem 2rem;
+  background: rgba(106, 152, 20, 0.8);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+/* Style the SkillSwap brand name and icon. */
+.logo {
+  font-size: 1.5rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Place navigation links in a horizontal row. */
+.nav-links {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Set the default appearance and interaction style for navigation buttons. */
+.nav-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  padding: 0.6rem 1.2rem;
+  border-radius: 30px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nav-btn:hover, .nav-btn.active {
+  background: var(--gradient);
+  color: #fff;
+}
+
+/* Style the clickable profile control. */
+.profile-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.4rem 0.8rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 40px;
+  cursor: pointer;
+}
+
+/* Display a circular avatar or initials. */
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+/* Main Layout */
+/* Center the page content and constrain its width. */
+.main-container {
+  max-width: 1200px;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+
+/* Hide page panels until they are selected. */
+.view-panel {
+  display: none;
+}
+
+/* Display the currently selected page panel. */
+.view-panel.active {
+  display: block;
+}
+
+/* Discover Cards & Grid */
+/* Lay out search and filter controls. */
+.filter-bar {
+  display: flex;
+  justify-content: space-between;
+  margin: 2rem 0;
+  gap: 1rem;
+}
+
+/* Style the search input container. */
+.search-box {
+  display: flex;
+  align-items: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  padding: 0.8rem 1.2rem;
+  border-radius: 30px;
+  flex: 1;
+  gap: 0.8rem;
+}
+
+.search-box input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fff;
+  width: 100%;
+}
+
+/* Arrange peer cards in a responsive grid. */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.5rem;
+}
+
+/* Set the peer card layout and panel appearance. */
+.card {
+  background: var(--bg-card);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  transition: transform 0.3s ease, border-color 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Lift a card slightly when the pointer is over it. */
+.card:hover {
+  transform: translateY(-5px);
+  border-color: var(--accent-primary);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+/* Highlight the calculated compatibility score. */
+.match-badge {
+  background: rgba(139, 92, 246, 0.2);
+  color: #a78bfa;
+  padding: 0.3rem 0.8rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid rgba(139, 92, 246, 0.4);
+}
+
+/* Display an individual skill as a compact label. */
+.skill-tag {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  margin: 0.2rem;
+  color: var(--text-muted);
+}
+
+/* Shared styles for clickable action buttons. */
+.btn {
+  padding: 0.8rem 1.2rem;
+  border-radius: 30px;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+/* Emphasize the main action with the brand gradient. */
+.btn-primary {
+  background: var(--gradient);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+}
+
+/* Modals */
+/* Create a dimmed full-screen overlay for dialog windows. */
+.modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(5px);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Center and reveal an open modal. */
+.modal.active {
+  display: flex;
+}
+
+/* Style the content panel inside a modal. */
+.modal-content {
+  background: #1e293b;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  width: 100%;
+  max-width: 500px;
+  padding: 2rem;
+}
+
+/* Add spacing between form fields. */
+.form-group {
+  margin-bottom: 1.2rem;
+}
+
+/* Place form labels above their controls. */
+.form-group label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 0.4rem;
+}
+
+/* Keep form controls consistent with the dark theme. */
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%;
+  padding: 0.8rem;
+  background: #0f172a;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: #fff;
+}
